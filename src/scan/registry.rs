@@ -1,7 +1,7 @@
 use super::Ctx;
 use crate::{
     model::{ActionKind, Finding, Module, Severity},
-    paths, store, util,
+    paths, store,
 };
 use std::collections::HashSet;
 use winreg::{

@@ -1,6 +1,6 @@
 use super::{autostart, uninstall, Ctx};
 use crate::{
-    model::{Finding, Module},
+    model::Module,
     pup::{self, PupCandidate},
     store,
 };

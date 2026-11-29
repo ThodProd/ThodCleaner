@@ -294,7 +294,7 @@ pub fn ring(ui: &mut Ui, size: f32, fraction: f32, color: Color32, track: Color3
     let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
     let center = rect.center();
     let radius = size / 2.0 - 5.0;
-    let thickness = 5.0;
+    let thickness = 5.0_f32;
     let painter = ui.painter();
     painter.circle_stroke(center, radius, Stroke::new(thickness, track));
     let fraction = fraction.clamp(0.0, 1.0);

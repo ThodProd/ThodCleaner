@@ -323,7 +323,7 @@ fn browser_caches(local: &Path, roaming: &Path) -> Vec<Target> {
         "Service Worker\\CacheStorage",
         "Service Worker\\ScriptCache",
     ];
-    for (name, base) in chromium {
+    for (_name, base) in chromium {
         if !base.exists() {
             continue;
         }

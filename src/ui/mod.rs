@@ -6,17 +6,14 @@ pub use theme::Palette;
 
 use crate::{
     model::{
-        BlocklistInfo, Data, Finding, HistoryItem, InstalledApp, Module, Policy, Progress,
-        QuarantineItem, ScanOutcome, Severity, Settings, Theme, UpdateStatus, WorkerEvent,
+        BlocklistInfo, Data, Finding, HistoryItem, InstalledApp, Module, Progress, QuarantineItem,
+        ScanOutcome, Severity, Settings, Theme, UpdateStatus, WorkerEvent,
     },
-    paths::{self, Paths},
+    paths::Paths,
     reports, scan, store, tools, util,
     worker::{self, Job, JobKind},
 };
-use eframe::egui::{
-    self, Align, Align2, Area, Button, Color32, Context, FontId, Frame, Id, Layout, Margin, Order,
-    Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, Vec2, pos2, vec2,
-};
+use eframe::egui::{self, Align, Context, Frame, Layout, ScrollArea, vec2};
 use rusqlite::Connection;
 use std::{
     collections::{BTreeMap, HashSet},
@@ -794,6 +791,25 @@ impl App {
 
     fn confirm(&mut self, pending: Pending) {
         self.pending = Some(pending);
+    }
+
+    fn check_file(&mut self, ctx: &Context) {
+        if self.loading.contains("hash") {
+            return;
+        }
+        let Some(file) = rfd::FileDialog::new()
+            .set_title("Проверить файл по базам")
+            .pick_file()
+        else {
+            return;
+        };
+        self.loading.insert("hash");
+        self.jobs.push(worker::hash_job(
+            ctx,
+            self.paths.clone(),
+            self.settings.clone(),
+            file,
+        ));
     }
 
     fn run_pending(&mut self, ctx: &Context, action: PendingAction) {

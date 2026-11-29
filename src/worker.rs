@@ -1,6 +1,6 @@
 use crate::{
     actions,
-    model::{Data, Finding, InstalledApp, Settings, UpdateOutcome, WorkerEvent},
+    model::{Data, Finding, InstalledApp, Settings, WorkerEvent},
     paths::Paths,
     scan::{self, autostart, browser, hosts, malware, uninstall},
     store, tools, updates,
@@ -316,8 +316,73 @@ pub fn update_status(ctx: &Context, paths: Paths) -> Job {
     })
 }
 
-pub fn run_update_sync(paths: &Paths, settings: &Settings) -> UpdateOutcome {
-    let (tx, _rx) = mpsc::channel();
-    let cancel = AtomicBool::new(false);
-    updates::update_all(settings, paths, &cancel, &tx)
+pub fn hash_job(ctx: &Context, paths: Paths, settings: Settings, file: std::path::PathBuf) -> Job {
+    spawn(ctx, JobKind::Data, "Проверка файла", move |context, cancel, tx| {
+        let name = file
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("файл")
+            .to_string();
+        let result = (|| -> Result<String, String> {
+            let meta = std::fs::metadata(&file).map_err(|e| format!("Не удалось открыть файл: {e}"))?;
+            if !meta.is_file() {
+                return Err("Выбранный объект не является файлом.".into());
+            }
+            if meta.len() > 512 * 1024 * 1024 {
+                return Err("Файл больше 512 МБ: проверка по базам недоступна.".into());
+            }
+            let hash = crate::util::sha256_file(&file, &cancel)?;
+            let mut lines = vec![format!("Файл: {}", file.display())];
+            lines.push(format!("Размер: {}", crate::util::format_bytes(meta.len())));
+            lines.push(format!("SHA-256: {hash}"));
+            if let Ok(conn) = store::open_db(&paths.db) {
+                match store::lookup_hash(&conn, &hash) {
+                    Some(info) => lines.push(format!("Локальная база: {info}")),
+                    None => lines.push("Локальная база: совпадений нет.".into()),
+                }
+                let _ = store::add_history(
+                    &conn,
+                    "hash",
+                    "Проверка файла по базам",
+                    &format!("{} · {hash}", file.display()),
+                    true,
+                );
+            }
+            if settings.virustotal_key.is_empty() {
+                lines.push("VirusTotal: ключ не задан в настройках.".into());
+            } else {
+                match malware::lookup_virustotal(&hash, &settings.virustotal_key) {
+                    Ok(text) => lines.push(text),
+                    Err(error) => lines.push(format!("VirusTotal: {error}")),
+                }
+            }
+            if settings.abusech_key.is_empty() {
+                lines.push("MalwareBazaar: ключ не задан в настройках.".into());
+            } else {
+                match malware::lookup_malwarebazaar(&hash, &settings.abusech_key) {
+                    Ok(text) => lines.push(text),
+                    Err(error) => lines.push(format!("MalwareBazaar: {error}")),
+                }
+            }
+            Ok(lines.join("\n"))
+        })();
+        match result {
+            Ok(text) => {
+                let _ = tx.send(WorkerEvent::Log(text.clone()));
+                let _ = tx.send(WorkerEvent::Toast {
+                    title: format!("Проверка: {name}"),
+                    detail: text,
+                    error: false,
+                });
+            }
+            Err(error) => {
+                let _ = tx.send(WorkerEvent::Toast {
+                    title: format!("Проверка: {name}"),
+                    detail: error,
+                    error: true,
+                });
+            }
+        }
+        context.request_repaint();
+    })
 }

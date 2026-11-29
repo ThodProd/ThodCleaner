@@ -974,10 +974,13 @@ impl App {
                 small(
                     ui,
                     p,
-                    "Проверка файлов выполняется по SHA-256. Хеши пополняются из базы EICAR и MalwareBazaar при наличии ключа.",
+                    "Проверка файлов идёт по SHA-256. Выбранный файл можно сверить с локальной базой, VirusTotal и MalwareBazaar при наличии ключей.",
                 );
                 ui.add_space(8.0);
                 ui.horizontal_wrapped(|ui| {
+                    if ui.add(primary("Проверить файл", p.accent)).clicked() {
+                        self.check_file(ui.ctx());
+                    }
                     if ui.add(ghost("Проверка EICAR", p)).clicked() {
                         self.confirm(Pending {
                             title: "Проверить обнаружение".into(),
